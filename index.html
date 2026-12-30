@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'self';style-src 'self';img-src 'self' data: blob:;media-src blob:;connect-src 'self' https://api.github.com;manifest-src 'self';worker-src 'self';base-uri 'none';form-action 'none'">
+<meta name="referrer" content="no-referrer"><meta name="robots" content="noindex">
+<title>Filmagem com GPS</title><link rel="manifest" href="manifest.json"><link rel="icon" href="icone.svg"><link rel="stylesheet" href="estilo.css"></head>
+<body data-tela="inicio">
+<div id="palco"><div id="cam"><video id="ver" muted playsinline></video><b id="rec"><i></i><span id="relogio">0:00</span></b></div><canvas id="mapa" aria-label="Mapa com a sua posição"></canvas></div>
+<main>
+<p id="alerta" role="alert" hidden></p>
+<section id="s-inicio">
+ <h1 id="onde" role="status">Procurando você no mapa…</h1><p id="prec"></p>
+ <div id="passo1" class="l"><button id="aqui" class="p" disabled>É aqui mesmo</button><button id="corrigir" disabled>Corrigir no mapa</button></div>
+ <div id="passo2" hidden>
+  <label for="nota">O que você vai filmar? (opcional)</label><input id="nota" maxlength="80" autocomplete="off" placeholder="Ex.: teste a pé na praça">
+  <label class="c"><input type="checkbox" id="som">Gravar o som também</label>
+  <div class="l"><button id="gravar" class="p g">Indicar trajeto e filmar</button><button id="voltar">Voltar</button></div>
+  <p class="m" id="cabe"></p>
+ </div>
+</section>
+<section id="s-gravando">
+ <h1 id="rua">Filmando</h1><p id="dados"></p>
+ <div class="l"><button id="fim" class="p g">Terminar gravação</button><button id="retomar" hidden>Continuar a filmar</button></div>
+</section>
+<section id="s-lista"><h2>Suas filmagens</h2><div id="lista"></div>
+ <label class="c"><input type="checkbox" id="wifi">Enviar só no Wi-Fi</label></section>
+<details id="s-envio"><summary>Envio: <span id="est-envio">não conectado</span></summary>
+ <p>As filmagens vão para o seu espaço privado no GitHub. Só precisa conectar uma vez neste celular.</p>
+ <ol><li><a id="criar" target="_blank" rel="noopener">Abra esta página do GitHub</a>, que já vem quase preenchida.</li>
+ <li>Em <b>Repository access</b>, escolha <b>Only select repositories</b> e marque só <b class="repo"></b>.</li>
+ <li>Toque em <b>Generate token</b>, copie o código e cole aqui.</li></ol>
+ <label for="chave">Código do GitHub</label><input id="chave" type="password" autocomplete="off" placeholder="github_pat_…">
+ <div class="l"><button id="conectar" class="p">Conectar</button><button id="desconectar" hidden>Desconectar</button></div><p id="msg-envio" role="status"></p>
+ <p class="m">O código fica só neste celular e abre apenas esse espaço. Não mande o código para ninguém, nem na conversa.</p></details>
+<footer>De carro, quem mexe no celular é o passageiro. Mapa: © OpenStreetMap contributors (ODbL), Overture Maps, Google Open Buildings, Microsoft.</footer>
+</main><script src="app.js"></script></body></html>
