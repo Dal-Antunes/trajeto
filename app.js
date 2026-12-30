@@ -53,7 +53,7 @@ function chegou(p){const c=p.coords;ultimoFix=Date.now();const[x,y]=xy(c.latitud
 function mostraOnde(){if(!pos||!M)return;const r=rua(marca||pos);if(S){$('rua').textContent=r||'Fora das ruas com nome';return}
  if(marca)$('onde').textContent=r?`Saída: ${r}`:'Lugar confirmado';else $('onde').textContent=r?`Você está na ${r}?`.replace('na Largo','no Largo'):'Você está aqui?';
  $('prec').textContent=pos.ac>40?`O GPS ainda está impreciso (${Math.round(pos.ac)} m). Espere um pouco a céu aberto.`:`GPS bom: erro de até ${Math.round(pos.ac)} m.`;$('aqui').disabled=$('corrigir').disabled=false}
-async function confirma(){$('passo1').hidden=true;$('passo2').hidden=false;mostraOnde();const l=await livre();$('cabe').textContent=l==null?'':`Cabem cerca de ${Math.min(999,l/46e6|0)} minutos de vídeo neste celular.`}
+async function confirma(){$('passo1').hidden=true;$('passo2').hidden=false;mostraOnde();const l=await livre();$('cabe').textContent=l==null?'':`Cabem cerca de ${Math.min(999,l/75e6|0)} minutos de vídeo neste celular.`}
 $('aqui').onclick=()=>{marca={x:pos.x,y:pos.y};confirma();desenha()};
 $('corrigir').onclick=()=>{corrigindo=true;$('onde').textContent='Toque no mapa no lugar certo'};
 $('voltar').onclick=()=>{marca=null;corrigindo=false;$('passo1').hidden=false;$('passo2').hidden=true;mostraOnde();desenha()};
@@ -81,17 +81,22 @@ async function liga(){if(!S||R||abrindo)return;abrindo=true;const dona=S;let flu
  finally{abrindo=false}}
 /* Fecha o trecho atual. O próximo começa em um arquivo novo, da mesma filmagem. */
 async function corta(motivo){const r=R;if(!r)return;R=null;const dona=S;r.tk.fim=Date.now();r.tk.motivo=motivo;$('rec').className='parado';if(r.mr.state!=='inactive'){r.mr.stop();await Promise.race([r.parou,dorme(4000)])}r.fluxo.getTracks().forEach(t=>t.stop());await salvaS(dona);await fila}
-async function volta(){if(!S||S.acabando||document.hidden)return;await acende();if(await liga()){const a=S.takes.at(-2);alerta(`A filmagem parou por um momento${a?.motivo?` (${a.motivo})`:''} e já voltou. O que foi filmado antes está guardado.`)}else if(S)$('retomar').hidden=false}
+/* Trava deitado e espera a tela virar antes de ligar a câmera, senão o vídeo sai de lado. */
+async function deita(){try{if(!document.fullscreenElement)await document.documentElement.requestFullscreen();await screen.orientation.lock('landscape')}catch{}
+ for(let i=0;i<15&&innerWidth<innerHeight;i++)await dorme(100);await dorme(200);try{await screen.orientation.lock(screen.orientation.type)}catch{}}
+const emPe=()=>{const k=S?.takes.at(-1);return!!k&&k.altura>k.largura};
+async function volta(){if(!S||S.acabando||document.hidden)return;await acende();if(await liga()){const a=S.takes.at(-2);alerta(`A filmagem parou por um momento${a?.motivo?` (${a.motivo})`:''} e já voltou. O que foi filmado antes está guardado.${emPe()?' A tela voltou em pé: pare e toque em Continuar a filmar.':''}`);$('retomar').hidden=!emPe()}else if(S)$('retomar').hidden=false}
 document.addEventListener('visibilitychange',async()=>{if(document.hidden){if(S)corta('a tela apagou ou você saiu da página')}else{ligaGps();if(S){await fila;volta()}else{if(enviando)acende();bombeia()}}});
-$('retomar').onclick=volta;
+$('retomar').onclick=async()=>{$('retomar').hidden=true;await deita();if(R)await corta('tela virada');await volta()};
 $('gravar').onclick=async()=>{if(S)return;alerta('');const l=await livre();if(l!=null&&l<150e6)return alerta('O celular está quase sem espaço. Libere espaço antes de filmar.');
  if(!window.MediaRecorder||!navigator.mediaDevices)return alerta('Este navegador não consegue filmar. Abra no Chrome.');
  const a=new Date(),z=n=>String(n).padStart(2,'0');trilha=[];const[la,lo]=ll(marca.x,marca.y);
  S={id:`${a.getFullYear()}-${z(a.getMonth()+1)}-${z(a.getDate())}_${z(a.getHours())}h${z(a.getMinutes())}m${z(a.getSeconds())}`,nota:$('nota').value.trim(),criado:+a,partida:{la,lo,rua:rua(marca)},estado:'gravando',som:$('som').checked,takes:[],bytes:0,dist:0,np:0,partes:{}};
  document.body.dataset.tela='gravando';scrollTo(0,0);segue=true;cv.clientWidth;desenha();navigator.storage?.persist?.().catch(()=>{});
- try{await document.documentElement.requestFullscreen();await screen.orientation.lock(screen.orientation.type)}catch{}
+ await deita();
  acende();if(!await liga()){const t=$('alerta').textContent;S=null;sai();alerta(t);return}
  if(pos)chegou({coords:{latitude:pos.la,longitude:pos.lo,accuracy:pos.ac,speed:null,heading:null,altitude:null},timestamp:Date.now()});
+ if(emPe())alerta('O vídeo está em pé. Termine, ligue a rotação automática do celular, deite-o e comece de novo.');
  clearInterval(tique);tique=setInterval(relogio,500)};
 function relogio(){if(!S)return;const ms=S.takes.reduce((a,k)=>a+(k.fim||Date.now())-k.t0,0),sem=Date.now()-ultimoFix>12000;$('relogio').textContent=fmt(ms);$('dados').textContent=(sem?'GPS sem sinal agora; a filmagem continua. ':'')+`${S.dist>=1000?(S.dist/1000).toFixed(1).replace('.',',')+' km':Math.round(S.dist)+' m'} de trajeto · ${mb(S.bytes)} guardados no celular`}
 function sai(){clearInterval(tique);document.body.dataset.tela='inicio';$('ver').srcObject=null;$('passo1').hidden=false;$('passo2').hidden=true;$('nota').value='';marca=null;if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});if(!enviando)luz?.release?.().catch(()=>{});mostraOnde();desenha()}
