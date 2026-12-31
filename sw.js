@@ -1,5 +1,5 @@
 // Guarda a página no celular para abrir mesmo sem sinal. Nunca toca nas chamadas ao GitHub.
-const V='v2',A=['./','estilo.css','app.js','mapa.json','manifest.json','icone.svg'];
+const V='v3',A=['./','estilo.css','app.js','mapa.json','manifest.json','icone.svg'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(V).then(c=>c.addAll(A)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==V).map(x=>caches.delete(x)))).then(()=>self.clients.claim())));
 self.addEventListener('fetch',e=>{const r=e.request;if(r.method!=='GET'||new URL(r.url).origin!==location.origin)return;

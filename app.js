@@ -74,20 +74,20 @@ async function liga(){if(!S||R||abrindo)return;abrindo=true;const dona=S;let flu
   mr.ondataavailable=e=>{if(!e.data.size)return;tk.fatias++;tk.bytes+=e.data.size;dona.bytes+=e.data.size;grava('fatias',{s:dona.id,take:n,seq:tk.fatias,t:Date.now(),blob:e.data});salvaS(dona)};
   mr.onstart=()=>{tk.t0=Date.now()};mr.onerror=()=>corta('erro da câmera').then(volta);
   fluxo.getVideoTracks()[0].onended=()=>{if(R===r)corta('a câmera foi desligada').then(volta)};
-  const v=fluxo.getVideoTracks()[0].getSettings();tk.largura=v.width;tk.altura=v.height;
+  const v=fluxo.getVideoTracks()[0].getSettings();tk.largura=v.width;tk.altura=v.height;tk.pagina=3;tk.tela=screen.orientation?.type;tk.janela=[innerWidth,innerHeight];
   S.takes.push(tk);R=r;$('ver').srcObject=fluxo;$('ver').play().catch(()=>{});mr.start(FATIA);await salvaS(S);if(trilha.length)trilha.at(-1).filmando=false;
   $('rec').className='';$('retomar').hidden=true;return true}
  catch(e){fluxo?.getTracks().forEach(t=>t.stop());const m={NotAllowedError:'A câmera está bloqueada. Permita a câmera nas permissões do site.',NotFoundError:'Não achei a câmera deste aparelho.',NotReadableError:'Outro aplicativo está usando a câmera. Feche-o e tente de novo.'}[e.name]||'Não consegui ligar a câmera.';alerta(m);return false}
  finally{abrindo=false}}
 /* Fecha o trecho atual. O próximo começa em um arquivo novo, da mesma filmagem. */
 async function corta(motivo){const r=R;if(!r)return;R=null;const dona=S;r.tk.fim=Date.now();r.tk.motivo=motivo;$('rec').className='parado';if(r.mr.state!=='inactive'){r.mr.stop();await Promise.race([r.parou,dorme(4000)])}r.fluxo.getTracks().forEach(t=>t.stop());await salvaS(dona);await fila}
-/* Trava deitado e espera a tela virar antes de ligar a câmera, senão o vídeo sai de lado. */
+/* Trava deitado e espera a tela virar antes de ligar a câmera, senão o vídeo sai de lado.
+   Se o celular não virar, não faz mal: o sensor de posição vai junto e o vídeo é girado na montagem. */
 async function deita(){try{if(!document.fullscreenElement)await document.documentElement.requestFullscreen();await screen.orientation.lock('landscape')}catch{}
  for(let i=0;i<15&&innerWidth<innerHeight;i++)await dorme(100);await dorme(200);try{await screen.orientation.lock(screen.orientation.type)}catch{}}
-const emPe=()=>{const k=S?.takes.at(-1);return!!k&&k.altura>k.largura};
-async function volta(){if(!S||S.acabando||document.hidden)return;await acende();if(await liga()){const a=S.takes.at(-2);alerta(`A filmagem parou por um momento${a?.motivo?` (${a.motivo})`:''} e já voltou. O que foi filmado antes está guardado.${emPe()?' A tela voltou em pé: pare e toque em Continuar a filmar.':''}`);$('retomar').hidden=!emPe()}else if(S)$('retomar').hidden=false}
+async function volta(){if(!S||S.acabando||document.hidden)return;await acende();if(await liga()){const a=S.takes.at(-2);alerta(`A filmagem parou por um momento${a?.motivo?` (${a.motivo})`:''} e já voltou. O que foi filmado antes está guardado.`)}else if(S)$('retomar').hidden=false}
 document.addEventListener('visibilitychange',async()=>{if(document.hidden){if(S)corta('a tela apagou ou você saiu da página')}else{ligaGps();if(S){await fila;volta()}else{if(enviando)acende();bombeia()}}});
-$('retomar').onclick=async()=>{$('retomar').hidden=true;await deita();if(R)await corta('tela virada');await volta()};
+$('retomar').onclick=async()=>{$('retomar').hidden=true;await deita();await volta()};
 $('gravar').onclick=async()=>{if(S)return;alerta('');const l=await livre();if(l!=null&&l<150e6)return alerta('O celular está quase sem espaço. Libere espaço antes de filmar.');
  if(!window.MediaRecorder||!navigator.mediaDevices)return alerta('Este navegador não consegue filmar. Abra no Chrome.');
  const a=new Date(),z=n=>String(n).padStart(2,'0');trilha=[];const[la,lo]=ll(marca.x,marca.y);
@@ -96,7 +96,6 @@ $('gravar').onclick=async()=>{if(S)return;alerta('');const l=await livre();if(l!
  await deita();
  acende();if(!await liga()){const t=$('alerta').textContent;S=null;sai();alerta(t);return}
  if(pos)chegou({coords:{latitude:pos.la,longitude:pos.lo,accuracy:pos.ac,speed:null,heading:null,altitude:null},timestamp:Date.now()});
- if(emPe())alerta('O vídeo está em pé. Termine, ligue a rotação automática do celular, deite-o e comece de novo.');
  clearInterval(tique);tique=setInterval(relogio,500)};
 function relogio(){if(!S)return;const ms=S.takes.reduce((a,k)=>a+(k.fim||Date.now())-k.t0,0),sem=Date.now()-ultimoFix>12000;$('relogio').textContent=fmt(ms);$('dados').textContent=(sem?'GPS sem sinal agora; a filmagem continua. ':'')+`${S.dist>=1000?(S.dist/1000).toFixed(1).replace('.',',')+' km':Math.round(S.dist)+' m'} de trajeto · ${mb(S.bytes)} guardados no celular`}
 function sai(){clearInterval(tique);document.body.dataset.tela='inicio';$('ver').srcObject=null;$('passo1').hidden=false;$('passo2').hidden=true;$('nota').value='';marca=null;if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});if(!enviando)luz?.release?.().catch(()=>{});mostraOnde();desenha()}
