@@ -70,11 +70,11 @@ async function liga(){if(!S||R||abrindo)return;abrindo=true;const dona=S;let flu
  try{fluxo=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080},frameRate:{ideal:30}},audio:S.som});
   if(S!==dona||document.hidden){fluxo.getTracks().forEach(t=>t.stop());return}
   const mr=new MediaRecorder(fluxo,{mimeType:tipo()||undefined,videoBitsPerSecond:6e6}),n=S.takes.length+1,tk={n,t0:Date.now(),mime:mr.mimeType,fatias:0,bytes:0};
-  const r={mr,fluxo,tk,parou:null};r.parou=new Promise(k=>mr.onstop=k);
-  mr.ondataavailable=e=>{if(!e.data.size)return;tk.fatias++;tk.bytes+=e.data.size;dona.bytes+=e.data.size;grava('fatias',{s:dona.id,take:n,seq:tk.fatias,t:Date.now(),blob:e.data});salvaS(dona)};
+  const r={mr,fluxo,tk,parou:null,quadros:-1,viva:Date.now(),cheia:Date.now()};r.parou=new Promise(k=>mr.onstop=k);
+  mr.ondataavailable=e=>{if(!e.data.size)return;if(e.data.size>.12*(tk.bytes/Math.max(1,tk.fatias)))r.cheia=Date.now();tk.fatias++;tk.bytes+=e.data.size;dona.bytes+=e.data.size;grava('fatias',{s:dona.id,take:n,seq:tk.fatias,t:Date.now(),blob:e.data});salvaS(dona)};
   mr.onstart=()=>{tk.t0=Date.now()};mr.onerror=()=>corta('erro da câmera').then(volta);
   fluxo.getVideoTracks()[0].onended=()=>{if(R===r)corta('a câmera foi desligada').then(volta)};
-  const v=fluxo.getVideoTracks()[0].getSettings();tk.largura=v.width;tk.altura=v.height;tk.pagina=3;tk.tela=screen.orientation?.type;tk.janela=[innerWidth,innerHeight];
+  const v=fluxo.getVideoTracks()[0].getSettings();tk.largura=v.width;tk.altura=v.height;tk.pagina=4;tk.tela=screen.orientation?.type;tk.janela=[innerWidth,innerHeight];
   S.takes.push(tk);R=r;$('ver').srcObject=fluxo;$('ver').play().catch(()=>{});mr.start(FATIA);await salvaS(S);if(trilha.length)trilha.at(-1).filmando=false;
   $('rec').className='';$('retomar').hidden=true;return true}
  catch(e){fluxo?.getTracks().forEach(t=>t.stop());const m={NotAllowedError:'A câmera está bloqueada. Permita a câmera nas permissões do site.',NotFoundError:'Não achei a câmera deste aparelho.',NotReadableError:'Outro aplicativo está usando a câmera. Feche-o e tente de novo.'}[e.name]||'Não consegui ligar a câmera.';alerta(m);return false}
@@ -97,7 +97,11 @@ $('gravar').onclick=async()=>{if(S)return;alerta('');const l=await livre();if(l!
  acende();if(!await liga()){const t=$('alerta').textContent;S=null;sai();alerta(t);return}
  if(pos)chegou({coords:{latitude:pos.la,longitude:pos.lo,accuracy:pos.ac,speed:null,heading:null,altitude:null},timestamp:Date.now()});
  clearInterval(tique);tique=setInterval(relogio,500)};
-function relogio(){if(!S)return;const ms=S.takes.reduce((a,k)=>a+(k.fim||Date.now())-k.t0,0),sem=Date.now()-ultimoFix>12000;$('relogio').textContent=fmt(ms);$('dados').textContent=(sem?'GPS sem sinal agora; a filmagem continua. ':'')+`${S.dist>=1000?(S.dist/1000).toFixed(1).replace('.',',')+' km':Math.round(S.dist)+' m'} de trajeto · ${mb(S.bytes)} guardados no celular`}
+/* A imagem pode travar com o som e o GPS ainda correndo: sem quadro novo na tela, ou sem peso de vídeo no arquivo, fecha o trecho e liga a câmera de novo. */
+const TRAVA=6000;
+function vigiaImagem(){const r=R;if(!r||document.hidden)return;const q=$('ver').getVideoPlaybackQuality?.().totalVideoFrames;if(q!==r.quadros||q==null){r.quadros=q;r.viva=Date.now()}
+ if(Date.now()-Math.min(r.viva,r.cheia)>TRAVA){navigator.vibrate?.([300,150,300]);corta('a imagem da câmera travou').then(volta)}}
+function relogio(){if(!S)return;vigiaImagem();const ms=S.takes.reduce((a,k)=>a+(k.fim||Date.now())-k.t0,0),sem=Date.now()-ultimoFix>12000;$('relogio').textContent=fmt(ms);$('dados').textContent=(sem?'GPS sem sinal agora; a filmagem continua. ':'')+`${S.dist>=1000?(S.dist/1000).toFixed(1).replace('.',',')+' km':Math.round(S.dist)+' m'} de trajeto · ${mb(S.bytes)} guardados no celular`}
 function sai(){clearInterval(tique);document.body.dataset.tela='inicio';$('ver').srcObject=null;$('passo1').hidden=false;$('passo2').hidden=true;$('nota').value='';marca=null;if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});if(!enviando)luz?.release?.().catch(()=>{});mostraOnde();desenha()}
 let terminando=null;const termina=()=>terminando??=(async()=>{const s=S;if(!s)return;s.acabando=true;$('fim').disabled=true;while(abrindo)await dorme(100);await corta('fim');s.estado='gravada';s.fim=Date.now();delete s.acabando;await salvaS(s);S=null;sai();await lista();bombeia()})().finally(()=>{terminando=null;$('fim').disabled=false});
 $('fim').onclick=termina;
@@ -173,6 +177,6 @@ $('desconectar').onclick=()=>{chave='';localStorage.removeItem('chave');cancela?
  for(const s of await todos('sessoes'))if(s.estado==='gravando'){ // página fechada no meio: recupera o que foi gravado
   const f=await todos('fatias',daSessao(s.id));for(const k of s.takes){const q=f.filter(x=>x.take===k.n);k.fatias=q.length;k.bytes=q.reduce((a,x)=>a+x.blob.size,0);k.fim||=q.at(-1)?.t||k.t0}
   s.bytes=f.reduce((a,x)=>a+x.blob.size,0);s.fim=f.at(-1)?.t||s.criado;s.estado='gravada';s.interrompida=true;if(!f.length){await apaga(s);continue}await poe('sessoes',s);alerta('A última filmagem foi interrompida, mas recuperei o que já estava gravado.')}
- await lista();if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+ await lista();if('serviceWorker'in navigator){const tinha=!!navigator.serviceWorker.controller;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!tinha)return;const t=()=>S||enviando||$('passo1').hidden?setTimeout(t,4000):location.reload();t()});navigator.serviceWorker.register('sw.js').then(r=>document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!S)r.update().catch(()=>{})})).catch(()=>{})}
  M=await(await fetch('mapa.json')).json();for(const v of M.vias){let a=1e9,b=1e9,c=-1e9,d=-1e9;for(let i=2;i<v.length;i+=2){a=Math.min(a,v[i]);c=Math.max(c,v[i]);b=Math.min(b,v[i+1]);d=Math.max(d,v[i+1])}v.b=[a,b,c,d]}
  cores();matchMedia('(prefers-color-scheme:dark)').addEventListener('change',cores);new ResizeObserver(desenha).observe(cv);ligaGps();bombeia()})().catch(e=>alerta('Não consegui abrir: '+e.message));
