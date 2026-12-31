@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'self';style-src 'self';img-src 'self' data:;media-src blob:;connect-src 'self' https://api.github.com;worker-src 'self';base-uri 'none';form-action 'none'">
+<meta name="referrer" content="no-referrer"><meta name="robots" content="noindex">
+<title>Gravador</title><link rel="icon" href="../icone.svg"><link rel="stylesheet" href="voz.css"></head>
+<body>
+<header><nav id="pontos" aria-label="Frases"></nav><p id="conta"></p></header>
+<main>
+<p id="alerta" role="alert" hidden></p>
+<section id="vazio"><h1 id="v-titulo">Abrindo…</h1><p id="v-texto"></p><p><a id="v-link" class="b p" href="../" hidden>Ligar o envio</a></p></section>
+<section id="tela" hidden>
+ <p id="cena"></p><blockquote id="frase"></blockquote><p id="tom"></p>
+ <div id="nivel" aria-hidden="true"><i></i></div>
+ <p id="estado" role="status"></p>
+ <button id="gravar" class="p g">Gravar</button>
+ <div id="tomadas"></div>
+ <div class="l"><button id="antes">Anterior</button><button id="depois">Próxima</button></div>
+ <details><summary>Microfone e dicas</summary>
+  <label for="mic">Microfone</label><select id="mic"><option value="">O do celular ou o que estiver ligado</option></select>
+  <ul><li>Quarto com cama, cortina ou roupa por perto, sem eco. Ventilador e TV desligados.</li>
+  <li>Boca a um palmo do microfone, um pouco de lado.</li>
+  <li>Fique 1 segundo calado antes e depois da frase.</li>
+  <li>Use o mesmo lugar e a mesma distância em todas.</li><li>Evite fone sem fio: a qualidade cai.</li></ul></details>
+</section>
+</main><script src="voz.js"></script></body></html>
